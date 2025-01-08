@@ -201,3 +201,5 @@ config/
 #llm model files
 *.gguf
 *.llamafile
+
+api/api-config.yaml

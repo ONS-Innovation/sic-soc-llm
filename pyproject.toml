@@ -51,6 +51,10 @@ app = [
     "streamlit==1.30.0",
     "python-dotenv==1.0.0",
 ]
+api = [
+    "flask>=2.0,<3.0",
+    "flask-restx>=1.0,<2.0"
+]
 test = [
     "pytest==6.2.5",
     "pytest-pythonpath==0.7.4",
@@ -68,6 +72,7 @@ dev = [
     "dill==0.3.8",
     "matplotlib_venn==0.11.10",
     "sic_soc_llm[app]",
+    "sic_soc_llm[api]",
     "sic_soc_llm[test]",
     "sic_soc_llm[docs]"
 ]

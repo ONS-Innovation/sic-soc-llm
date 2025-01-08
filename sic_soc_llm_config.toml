@@ -1,0 +1,13 @@
+[lookups]
+sic_structure = "data/sic_index/publisheduksicsummaryofstructureworksheet.xlsx"
+sic_index = "data/sic_index/uksic2007indexeswithaddendumdecember2022.xlsx"
+sic_condensed = "sic_2d_condensed.txt"
+soc_condensed = "soc_4d_condensed.txt"
+coicop_condensed = "coicop_5d_condensed.txt"
+
+# embedding was all-MiniLM-L6-v2 (for huggingface embeddings)
+# embedding: text-embedding-005
+[llm]
+db_dir = "data/sic_index/db"
+embedding_model_name = "all-MiniLM-L6-v2"
+llm_model_name = "gemini-1.0-pro"

@@ -13,9 +13,12 @@ from sic_soc_llm.prompt import (
     SOC_PROMPT_PYDANTIC,
     SIC_PROMPT_PYDANTIC,
     SIC_PROMPT_RAG,
+    SA_SIC_PROMPT_RAG,
     GENERAL_PROMPT_RAG,
 )
-from sic_soc_llm.data_models.response_model import SocResponse, SicResponse, RagResponse
+from sic_soc_llm.data_models.response_model import (
+    SocResponse, SicResponse, RagResponse, SurveyAssistSicResponse
+)
 from sic_soc_llm.embedding import EmbeddingHandler
 from sic_soc_llm.data_models.sicDB import sic_meta
 from sic_soc_llm.data_models.sic_data_access import load_sic_index, load_sic_structure
@@ -50,7 +53,7 @@ class ClassificationLLM:
         embedding_handler: Optional[EmbeddingHandler] = None,
         max_tokens: int = 1600,
         temperature: float = 0.0,
-        verbose: bool = False,
+        verbose: bool = True,
         openai_api_key: Optional[str] = None,
     ):
         """
@@ -82,6 +85,7 @@ class ClassificationLLM:
         self.sic_prompt = SIC_PROMPT_PYDANTIC
         self.sic_meta = sic_meta
         self.sic_prompt_rag = SIC_PROMPT_RAG
+        self.sa_sic_prompt_rag = SA_SIC_PROMPT_RAG
         self.general_prompt_rag = GENERAL_PROMPT_RAG
         self.embed = embedding_handler
         self.sic = None
@@ -274,6 +278,14 @@ class ClassificationLLM:
             str: The generated candidate list for the prompt.
         """
         a = defaultdict(list)
+
+        logger.debug(
+            f"Chars Limit: {chars_limit} Candidate Limit: {candidates_limit} "
+            f"Activities Limit: {activities_limit} "
+            f"Short List Length: {len(short_list)} "
+            f"Code Digits: {code_digits}"
+        )
+
         for item in short_list:
             if item["title"] not in a[item["code"][:code_digits]]:
                 a[item["code"][:code_digits]].append(item["title"])
@@ -415,6 +427,129 @@ class ClassificationLLM:
             )
             validated_answer = SicResponse(
                 codable=False,
+                sic_candidates=[],
+                reasoning=reasoning,
+            )
+
+        return validated_answer, short_list, call_dict
+
+    def sa_rag_sic_code(  # noqa: C901
+        self,
+        industry_descr: str,
+        job_title: str = None,
+        job_description: str = None,
+        expand_search_terms: bool = True,
+        code_digits: int = 5,
+        candidates_limit: int = 5,
+    ) -> SurveyAssistSicResponse:
+        """
+        Generates a SIC classification based on respondent's data using RAG approach.
+
+        Args:
+            industry_descr (str): The description of the industry.
+            job_title (str, optional): The job title. Defaults to None.
+            job_description (str, optional): The job description. Defaults to None.
+            expand_search_terms (bool, optional): Whether to expand the search terms
+                to include job title and description. Defaults to True.
+            code_digits (int, optional): The number of digits in the generated
+                SIC code. Defaults to 5.
+            candidates_limit (int, optional): The maximum number of SIC code candidates
+                to consider. Defaults to 5.
+
+        Returns:
+            SurveyAssistSicResponse: The generated response to the query.
+
+        Raises:
+            ValueError: If there is an error during the parsing of the response.
+            ValueError: If the default embedding handler is required but
+                not loaded correctly.
+
+        """
+
+        def prep_call_dict(industry_descr, job_title, job_description, sic_codes):
+            # Helper function to prepare the call dictionary
+            is_job_title_present = job_title is None or job_title in {"", " "}
+            job_title = "Unknown" if is_job_title_present else job_title
+
+            is_job_description_present = job_description is None or job_description in {
+                "",
+                " ",
+            }
+            job_description = (
+                "Unknown" if is_job_description_present else job_description
+            )
+
+            call_dict = {
+                "industry_descr": industry_descr,
+                "job_title": job_title,
+                "job_description": job_description,
+                "sic_index": sic_codes,
+            }
+            return call_dict
+
+        if self.embed is None:
+            try:
+                self._load_embedding_handler()
+            except ValueError as err:
+                logger.exception(err)
+                logger.warning("Error: Empty embedding vector store, exit early")
+                validated_answer = SurveyAssistSicResponse(
+                    sic_candidates=[],
+                    reasoning="Error, Empty embedding vector store, exit early",
+                )
+                return validated_answer, None, None
+
+        # Retrieve relevant SIC codes and format them for prompt
+        if expand_search_terms:
+            short_list = self.embed.search_index_multi(
+                query=[industry_descr, job_title, job_description]
+            )
+        else:
+            short_list = self.embed.search_index(query=industry_descr)
+
+        sic_codes = self._prompt_candidate_list(
+            short_list, code_digits=code_digits, candidates_limit=candidates_limit
+        )
+
+        call_dict = prep_call_dict(
+            industry_descr=industry_descr,
+            job_title=job_title,
+            job_description=job_description,
+            sic_codes=sic_codes,
+        )
+
+        if self.verbose:
+            final_prompt = self.sa_sic_prompt_rag.format(**call_dict)
+            logger.debug(final_prompt)
+
+        chain = LLMChain(llm=self.llm, prompt=self.sa_sic_prompt_rag)
+
+        try:
+            response = chain.invoke(call_dict, return_only_outputs=True)
+        except ValueError as err:
+            logger.exception(err)
+            logger.warning("Error from LLMChain, exit early")
+            validated_answer = SurveyAssistSicResponse(
+                sic_candidates=[],
+                reasoning="Error from LLMChain, exit early",
+            )
+            return validated_answer, short_list, call_dict
+
+        if self.verbose:
+            logger.debug(f"{response=}")
+
+        # Parse the output to the desired format
+        parser = PydanticOutputParser(pydantic_object=SurveyAssistSicResponse)
+        try:
+            validated_answer = parser.parse(response["text"])
+        except ValueError as parse_error:
+            logger.exception(parse_error)
+            logger.warning(f"Failed to parse response:\n{response['text']}")
+
+            reasoning = (
+                f'ERROR parse_error=<{parse_error}>, response=<{response["text"]}>'
+            )
+            validated_answer = SurveyAssistSicResponse(
                 sic_candidates=[],
                 reasoning=reasoning,
             )

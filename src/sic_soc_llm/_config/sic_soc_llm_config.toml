@@ -1,9 +1,9 @@
 [sic_soc_data]
 
 [lookups]
-sic_structure = "data/sic-index/publisheduksicsummaryofstructureworksheet.xlsx"
+sic_structure = "data/sic_index/publisheduksicsummaryofstructureworksheet.xlsx"
 # https://www.ons.gov.uk/file?uri=/methodology/classificationsandstandards/ukstandardindustrialclassificationofeconomicactivities/uksic2007/publisheduksicsummaryofstructureworksheet.xlsx
-sic_index = "data/sic-index/uksic2007indexeswithaddendumdecember2022.xlsx"
+sic_index = "data/sic_index/uksic2007indexeswithaddendumdecember2022.xlsx"
 # https://www.ons.gov.uk/file?uri=/methodology/classificationsandstandards/ukstandardindustrialclassificationofeconomicactivities/uksic2007/uksic2007indexeswithaddendumdecember2022.xlsx
 sic_condensed = "sic_2d_condensed.txt"
 soc_condensed = "soc_4d_condensed.txt"
@@ -12,4 +12,4 @@ coicop_condensed = "coicop_5d_condensed.txt"
 [llm]
 db_dir = "data/sic-index/db"
 embedding_model_name = "all-MiniLM-L6-v2"  # all-mpnet-base-v2
-llm_model_name = "gemini-pro"  # "gpt-4"
+llm_model_name = "gpt-3.5-turbo"  # "gpt-4"

@@ -44,7 +44,7 @@ class EmbeddingHandler:
         """
         Initialises the EmbeddingHandler.
         """
-        if embedding_model_name.startswith("textembedding-"):
+        if embedding_model_name.startswith("textembedding-") or embedding_model_name.startswith("text-embedding-"):
             self.embeddings = VertexAIEmbeddings(model_name=embedding_model_name)
         else:
             self.embeddings = HuggingFaceEmbeddings(model_name=embedding_model_name)
@@ -149,7 +149,6 @@ class EmbeddingHandler:
         top_matches = self.vector_store.similarity_search_with_score(
             query=query, k=self.k_matches
         )
-
         if return_dicts:
             return [
                 {"distance": float(doc[1])}
@@ -172,7 +171,9 @@ class EmbeddingHandler:
             List[dict]: List of top k index entries by relevance.
         """
         query = [x for x in query if x is not None]
+
         search_terms_list = set()
+
         for i in range(len(query)):
             x = " ".join(query[: (i + 1)])
             search_terms_list.add(x)

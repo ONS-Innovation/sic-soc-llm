@@ -1,0 +1,466 @@
+swagger: "2.0"
+info:
+  title: Flask SIC SOC LLM API
+  description: A secured Flask SIC SOC LLM API
+  version: "1.0.0"
+host: "api-gateway-host-url"
+x-google-backend:
+  address: https://backend-service-url
+  protocol: h2
+  path_translation: "APPEND_PATH_TO_ADDRESS"
+basePath: "/survey-assist"
+paths:
+  /classify:
+    post:
+      summary: Classification endpoint
+      operationId: calssifyInput
+      description: This endpoint takes a job title, job description and org description and provides a SIC and/or SOC classification.
+      consumes:
+        - application/json
+      parameters:
+        - in: body
+          name: body
+          description: The data to be classified.
+          required: true
+          schema:
+            type: object
+            properties:
+              llm:
+                type: string
+                description: The llm to use (gemini or chat-gpt).
+                example: "gemini"
+              type:
+                type: string
+                description: The type of classification (sic, soc or sic_soc).
+                example: "sic"
+              job_title:
+                type: string
+                description: The job title from survey data.
+                example: "Farm Hand"
+              job_description:
+                type: string
+                description: The job description from survey data.
+                example: "I work on a farm tending crops that are harvested and sold"
+              org_description:
+                type: string
+                description: The organisation description from survey data.
+                example: "A farm that grows and harvests crops"
+      responses:
+        200:
+          description: Classification response.
+          schema:
+            type: object
+            properties:
+              classified:
+                type: boolean
+                description: Indicates if the classification is finalized.
+              followup:
+                type: string
+                description: Suggested follow-up question for clarification.
+              sic_code:
+                type: string
+                description: Primary Standard Industrial Classification (SIC) code.
+              sic_description:
+                type: string
+                description: Description of the primary SIC code.
+              sic_candidates:
+                type: array
+                description: List of alternative SIC code candidates with likelihood scores.
+                items:
+                  type: object
+                  properties:
+                    sic_code:
+                      type: string
+                      description: SIC code candidate.
+                    sic_descriptive:
+                      type: string
+                      description: Description of the SIC code candidate.
+                    likelihood:
+                      type: number
+                      format: float
+                      description: Likelihood score of the candidate (0 to 1).
+              reasoning:
+                type: string
+                description: Explanation of the classification and candidate selection.
+        400:
+          description: Missing required fields in the request.
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+                example: "Missing required fields"
+        500:
+          description: Internal server error.
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+                example: "Error processing request"
+  /response:
+    post:
+      summary: Save or append survey data
+      operationId: saveResponse
+      description: This endpoint receives survey data and saves or appends it to a file in Google Cloud Storage.
+      consumes:
+        - application/json
+      parameters:
+        - in: body
+          name: body
+          description: The survey data to be saved or appended.
+          required: true
+          schema:
+            type: object
+            properties:
+              user_id:
+                type: string
+                description: Unique identifier for the user submitting the response.
+              survey_responses:
+                type: array
+                description: List of survey responses submitted by the user.
+                items:
+                  type: object
+                  properties:
+                    survey_name:
+                      type: string
+                      description: Name of the survey.
+                    responses:
+                      type: array
+                      description: Responses for each survey instance.
+                      items:
+                        type: object
+                        properties:
+                          time_start:
+                            type: string
+                            format: date-time
+                            description: Start time of the survey.
+                          time_end:
+                            type: string
+                            format: date-time
+                            description: End time of the survey.
+                          survey_assist_time_start:
+                            type: string
+                            format: date-time
+                            description: Start time of the Survey Assist interaction.
+                          survey_assist_time_end:
+                            type: string
+                            format: date-time
+                            description: End time of the Survey Assist interaction.
+                          survey_schema:
+                            type: object
+                            properties:
+                              core_questions:
+                                type: array
+                                description: List of core questions in the survey.
+                                items:
+                                  type: object
+                                  properties:
+                                    question_id:
+                                      type: string
+                                      description: Unique identifier for the question.
+                                    question_name:
+                                      type: string
+                                      description: Name of the question.
+                                    title:
+                                      type: string
+                                      description: Question title.
+                                    question_text:
+                                      type: string
+                                      description: Text of the question.
+                                    question_description:
+                                      type: string
+                                      description: Additional details about the question.
+                                    response_type:
+                                      type: string
+                                      description: Type of response expected (e.g., radio, text).
+                                    response_name:
+                                      type: string
+                                      description: Name of the response field.
+                                    response_options:
+                                      type: array
+                                      description: List of response options.
+                                      items:
+                                        type: object
+                                        properties:
+                                          id:
+                                            type: string
+                                            description: Identifier for the response option.
+                                          label:
+                                            type: object
+                                            properties:
+                                              text:
+                                                type: string
+                                                description: Display text for the option.
+                                          value:
+                                            type: string
+                                            description: Value of the response option.
+                                    justification_text:
+                                      type: string
+                                      description: Text explaining the question's purpose.
+                                    placeholder_field:
+                                      type: string
+                                      description: Placeholder for additional input fields.
+                                    button_text:
+                                      type: string
+                                      description: Text for the "save and continue" button.
+                                    used_for_classifications:
+                                      type: array
+                                      description: List of classifications the question contributes to.
+                                      items:
+                                        type: string
+                              survey_assist:
+                                type: object
+                                properties:
+                                  enabled:
+                                    type: boolean
+                                    description: Whether Survey Assist is enabled for this survey.
+                                  question_assist_label:
+                                    type: string
+                                    description: Label for Survey Assist questions.
+                                  consent:
+                                    type: object
+                                    properties:
+                                      required:
+                                        type: boolean
+                                        description: Whether consent is required for Survey Assist.
+                                      question_id:
+                                        type: string
+                                        description: ID of the consent question.
+                                      title:
+                                        type: string
+                                        description: Title of the consent question.
+                                      question_name:
+                                        type: string
+                                        description: Name of the consent question.
+                                      question_text:
+                                        type: string
+                                        description: Text of the consent question.
+                                      justification_text:
+                                        type: string
+                                        description: Explanation for requiring consent.
+                                      placeholder_reason:
+                                        type: string
+                                        description: Placeholder for the reason text.
+                                      max_followup:
+                                        type: integer
+                                        description: Maximum number of follow-up questions.
+                                  interactions:
+                                    type: array
+                                    description: List of Survey Assist interactions.
+                                    items:
+                                      type: object
+                                      properties:
+                                        after_question_id:
+                                          type: string
+                                          description: ID of the question after which this interaction occurs.
+                                        type:
+                                          type: string
+                                          description: Type of interaction (e.g., classification).
+                                        param:
+                                          type: string
+                                          description: Parameter for the interaction.
+                                        follow_up:
+                                          type: object
+                                          properties:
+                                            allowed:
+                                              type: boolean
+                                              description: Whether follow-ups are allowed.
+                                            presentation:
+                                              type: object
+                                              properties:
+                                                immediate:
+                                                  type: boolean
+                                                  description: Whether the follow-up is immediate.
+                                                after_question_id:
+                                                  type: string
+                                                  description: Question ID after which the follow-up occurs.
+                          survey_response:
+                            type: object
+                            properties:
+                              questions:
+                                type: array
+                                description: List of question responses.
+                                items:
+                                  type: object
+                                  properties:
+                                    question_id:
+                                      type: string
+                                      description: Unique identifier for the question.
+                                    question_text:
+                                      type: string
+                                      description: Text of the question.
+                                    response:
+                                      type: string
+                                      description: User's response to the question.
+                                    response_name:
+                                      type: string
+                                      description: Name of the response field.
+                                    response_options:
+                                      type: array
+                                      description: List of response options.
+                                      items:
+                                        type: object
+                                        properties:
+                                          id:
+                                            type: string
+                                            description: Identifier for the response option.
+                                          label:
+                                            type: object
+                                            properties:
+                                              text:
+                                                type: string
+                                                description: Display text for the option.
+                                          value:
+                                            type: string
+                                            description: Value of the response option.
+                                    response_type:
+                                      type: string
+                                      description: Type of response (e.g., radio).      
+                    survey_assist:
+                      type: object
+                      description: Survey Assist interactions and configurations.
+                      properties:
+                        interactions:
+                          type: array
+                          description: List of interactions related to Survey Assist.
+                          items:
+                            type: object
+                            properties:
+                              interaction_sequence:
+                                type: integer
+                                description: Sequence number of the interaction.
+                              type:
+                                type: string
+                                description: Type of interaction (e.g., classification).
+                              response:
+                                type: object
+                                description: Response details for the interaction.
+                                properties:
+                                  categorisation:
+                                    type: object
+                                    properties:
+                                      codeable:
+                                        type: boolean
+                                        description: Whether the interaction is codeable.
+                                      codings:
+                                        type: array
+                                        description: List of coding options.
+                                        items:
+                                          type: object
+                                          properties:
+                                            code:
+                                              type: string
+                                              description: The SIC code.
+                                            code_description:
+                                              type: string
+                                              description: Description of the SIC code.
+                                            confidence:
+                                              type: number
+                                              format: float
+                                              description: Confidence level of the coding.
+                                      justification:
+                                        type: string
+                                        description: Justification for the selected SIC code.
+                                      sic_code:
+                                        type: string
+                                        description: The final SIC code.
+                                      sic_description:
+                                        type: string
+                                        description: Description of the final SIC code.
+                                  follow_up:
+                                    type: object
+                                    description: Follow-up questions related to the interaction.
+                                    properties:
+                                      questions:
+                                        type: array
+                                        description: List of follow-up questions.
+                                        items:
+                                          type: object
+                                          properties:
+                                            follow_up_id:
+                                              type: string
+                                              description: Unique ID for the follow-up question.
+                                            question_name:
+                                              type: string
+                                              description: Name of the follow-up question.
+                                            question_text:
+                                              type: string
+                                              description: Text of the follow-up question.
+                                            response_type:
+                                              type: string
+                                              description: Expected response type (e.g., text, select).
+                                            select_options:
+                                              type: array
+                                              description: Options for a select response type.
+                                              items:
+                                                type: string
+                                  classified:
+                                    type: boolean
+                                    description: Whether the response is classified.
+                                  followup:
+                                    type: string
+                                    description: Follow-up question text.
+                                  reasoning:
+                                    type: string
+                                    description: Reasoning for the SIC code selection.
+                                  sic_candidates:
+                                    type: array
+                                    description: Candidate SIC codes.
+                                    items:
+                                      type: object
+                                      properties:
+                                        likelihood:
+                                          type: number
+                                          format: float
+                                          description: Likelihood of the SIC code.
+                                        sic_code:
+                                          type: string
+                                          description: The SIC code.
+                                        sic_descriptive:
+                                          type: string
+                                          description: Description of the SIC code.
+                                  sic_code:
+                                    type: string
+                                    description: Final selected SIC code.
+                                  sic_description:
+                                    type: string
+                                    description: Description of the final SIC code.
+      responses:
+        200:
+          description: Successfully saved the data.
+          schema:
+            type: object
+            properties:
+              user_id:
+                type: string
+                example: "user.name"
+              survey:
+                type: string
+                example: "TLFS PoC"
+        400:
+          description: Missing required fields in the request.
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+                example: "Missing required fields"
+        500:
+          description: Internal server error.
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+                example: "Error processing request"
+securityDefinitions:
+  backend_api_access:
+    authorizationUrl: ""
+    flow: "implicit"
+    type: "oauth2"
+    x-google-issuer: "service-account-email"
+    x-google-jwks_uri: "https://www.googleapis.com/robot/v1/metadata/x509/service-account-user@gcp-project-name.iam.gserviceaccount.com"
+    x-google-audiences: "api-gateway-host-url"
+security:
+  - backend_api_access: []

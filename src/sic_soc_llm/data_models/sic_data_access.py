@@ -16,7 +16,7 @@ def load_sic_index(filepath: str) -> pd.DataFrame:
     sic_index_df = pd.read_excel(
         filepath,
         sheet_name="Alphabetical Index",
-        skiprows=1,
+        skiprows=2,
         usecols=["UK SIC 2007", "Activity"],
         dtype=str,
     )

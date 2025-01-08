@@ -278,3 +278,47 @@ class RagResponse(BaseModel):
             the information used to assign the SIC code or any additional information
             required to assign a SIC code."""
     )
+
+
+class SurveyAssistSicResponse(BaseModel):
+    """Represents a response model for Survey Assist classification code assignment.
+
+    Attributes:
+        followup (str): Question to ask user in order to collect
+            additional information to enable reliable classification assignment.
+        sic_code (str): Full classification code (to the required
+            number of digits) assigned based on provided respondent's data.
+            This is the most likely coding.
+        sic_descriptive (str): Descriptive label of the classification
+            category associated with class_code if provided.
+            This is the most likely coding.
+        sic_candidates (List[RagCandidate]): Short list of less than ten possible
+            or alternative classification codes that may be applicable with their
+            descriptive label and estimated likelihood.
+        reasoning (str): Step by step reasoning for the most likely classification
+            selected.
+            Specifies the information used to assign the SIC code or any additional
+            information required to assign a SIC code.
+    """
+
+    followup: str = Field(
+        description="""Question to ask user in order to collect additional information
+        to enable reliable classification assignment.""",
+    )
+    sic_code: str = Field(
+        description="""Full classification code (to the required number of digits)
+        of the most likely canddate assigned based on provided respondent's data.""",
+    )
+    sic_descriptive: str = Field(
+        description="""Descriptive label of the most likely classification category
+        associated with sic_code.""",
+    )
+    sic_candidates: List[SicCandidate] = Field(
+        description="""Short list of less than ten possible or alternative SIC codes
+        that may be applicable with their descriptive label and estimated likelihood."""
+    )
+    reasoning: str = Field(
+        description="""Step by step reasoning behind the most likely classification
+        selected. Specifies the information used to assign the SIC code or any
+        additional information required to assign a SIC code."""
+    )

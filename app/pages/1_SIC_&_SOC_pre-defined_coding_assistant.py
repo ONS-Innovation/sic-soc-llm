@@ -18,8 +18,9 @@ if st.session_state.get("open_ai_key") is None:
 embed = EmbeddingHandler()  # Loaded once, used twice
 uni_chat = ClassificationLLM("gemini-pro", embedding_handler=embed)  # "text-unicorn"
 gpt_chat = ClassificationLLM(
-    "gpt-4", openai_api_key=st.session_state["open_ai_key"], embedding_handler=embed
+    "gpt-3.5-turbo", openai_api_key=st.session_state["open_ai_key"], embedding_handler=embed
 )
+embed.embed_index(from_empty=False)
 
 
 # Ask the user for the OpenAI API key if they want to use it remotely
@@ -32,7 +33,7 @@ ai_key_enter = st.sidebar.text_input(
 if ai_key_enter:
     st.session_state["open_ai_key"] = ai_key_enter
     gpt_chat = ClassificationLLM(
-        "gpt-4", openai_api_key=st.session_state["open_ai_key"], embedding_handler=embed
+        "gpt-3.5-turbo", openai_api_key=st.session_state["open_ai_key"], embedding_handler=embed
     )
     st.sidebar.success("OpenAI API key updated successfully")
 

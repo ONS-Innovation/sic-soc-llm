@@ -1,6 +1,8 @@
 from langchain.prompts.prompt import PromptTemplate
 from langchain.output_parsers import PydanticOutputParser
-from sic_soc_llm.data_models.response_model import SocResponse, SicResponse, RagResponse
+from sic_soc_llm.data_models.response_model import (
+    SocResponse, SicResponse, RagResponse, SurveyAssistSicResponse
+)
 from sic_soc_llm import get_config
 
 config = get_config()
@@ -103,12 +105,94 @@ information needed to determine it and a list of most likely codes.
 ===Output===
 """
 
+_sic_template_confidence_rag = """"Given the respondent's description of the main
+activity their company does, their job title and job description (which may be
+different to the main company activity), your task is to determine the UK SIC
+(Standard Industry Classification) code for this company if it can be determined.
+
+The following will be provided to make your decision and send appropriate output:
+Respondent Data
+Relevant subset of UK SIC 2007 (you must only use this list to classify)
+Output Format
+
+You must only use the Relevant subset of UK SIC 2007 provided to determine if you
+can match a sic code.
+Where the data shows ambuguity, (e.g I teach children, could be classified as
+secondary or primary school teacher), you must return the list of possible sic codes
+that might match with a confidence score for each.
+
+If the code cannot be determined (or is likely not included in the provided subset),
+identify the additional information needed to determine it and a list of most likely
+codes.
+
+
+===Respondent Data===
+- Company's main activity: {industry_descr}
+- Job Title: {job_title}
+- Job Description: {job_description}
+
+===Relevant subset of UK SIC 2007===
+{sic_index}
+
+===Output Format===
+{format_instructions}
+
+===Output===
+"""
+
+# Was sic_template_rag
 SIC_PROMPT_RAG = PromptTemplate.from_template(
-    template=_core_prompt + _sic_template_rag,
+    template=_core_prompt + _sic_template_confidence_rag,
     partial_variables={
         "format_instructions": parser.get_format_instructions(),
     },
 )
+
+
+_sa_sic_template_rag = """"Given the respondent's description of the main activity their
+company does, their job title and job description (which may be different to the
+main company activity), your task is to determine a list of the most likely UK SIC
+(Standard Industry Classification) codes for this company.
+
+The following will be provided to make your decision and send appropriate output:
+Respondent Data
+Relevant subset of UK SIC 2007 (you must only use this list to classify)
+Output Format (the output format MUST be valid JSON)
+
+Only use the subset of UK SIC 2007 provided to determine if you can match the most
+likely sic codes, provide a confidence score between 0 and 1 where 0.1 is least
+likely and 0.9 is most likely.
+
+You must return the a subset list of possible sic codes (UK SIC 2007 codes provided)
+that might match with a confidence score for each.
+
+You must provide a follow up question that would help identify the exact coding based
+on the list you respond with.
+
+===Respondent Data===
+- Company's main activity: {industry_descr}
+- Job Title: {job_title}
+- Job Description: {job_description}
+
+===Relevant subset of UK SIC 2007===
+{sic_index}
+
+===Output Format===
+{format_instructions}
+
+===Output===
+"""
+
+parser = PydanticOutputParser(pydantic_object=SurveyAssistSicResponse)
+
+# Was sic_template_rag
+SA_SIC_PROMPT_RAG = PromptTemplate.from_template(
+    template=_core_prompt + _sa_sic_template_rag,
+    partial_variables={
+        "format_instructions": parser.get_format_instructions(),
+    },
+)
+
 
 _general_template_rag = """"Given the respondent's data, your task is to determine
 the classification code. Make sure to use the provided Relevant subset of
@@ -161,4 +245,5 @@ class PromptTemplates:
         self.SOC_PROMPT_PYDANTIC = SOC_PROMPT_PYDANTIC
         self.SIC_PROMPT_PYDANTIC = SIC_PROMPT_PYDANTIC
         self.SIC_PROMPT_RAG = SIC_PROMPT_RAG
+        self.SA_SIC_PROMPT_RAG = SA_SIC_PROMPT_RAG
         self.GENERAL_PROMPT_RAG = GENERAL_PROMPT_RAG
