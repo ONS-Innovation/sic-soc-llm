@@ -14,7 +14,7 @@ dependencies = [
     "langchain-google-vertexai==0.0.1",
     "langchain-openai==0.0.2",
     "openai==1.7.2",
-    "google-cloud-aiplatform==1.38.1",
+    "google-cloud-aiplatform==1.133.0",
     "sentence-transformers==2.3.1",
     "chromadb==0.4.22",
     "autocorrect==2.6.1",
